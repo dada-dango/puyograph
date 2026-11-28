@@ -1,0 +1,11 @@
+# 公開するのは app/ と requirements.md だけ。それ以外（メモ・モック・画面構成・.claude など）は載せない
+/*
+!/.gitignore
+!/.github/
+!/app/
+!/requirements.md
+
+# 組み立てたもの・道具の置き場は載せない
+app/node_modules/
+app/dist/
+app/*.tsbuildinfo
