@@ -5,17 +5,25 @@ import { DataScreen } from './DataScreen';
 import { loadLastBackupAt, loadSettings, saveLastBackupAt, saveSettings, type Settings } from './settings';
 import { backupOverdue, BACKUP_REMIND_DAYS } from '../core/backup';
 import { useGraphStore } from './useGraphStore';
-import type { PosNode } from '../core/graph';
+import type { Graph, PosNode } from '../core/graph';
 import { randomColorMap } from '../core/haipuyo';
 import { sameColorMap, type ColorMap } from './colors';
 
-type Tab = 'toko' | 'graph' | 'data';
+type Tab = 'toko' | 'graph' | 'shared' | 'data';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'toko', label: 'とこぷよ' },
   { id: 'graph', label: '全体グラフ' },
   { id: 'data', label: 'データ' },
 ];
+
+/** 他人のファイルから作った共有グラフ（FR-52）。保存しないので、再読み込みすると消える */
+interface Shared {
+  graph: Graph;
+  fileName: string;
+  /** 開き直すたびに増やして、画面の状態（選択・折りたたみ）を作り直す */
+  seq: number;
+}
 
 /** 新しく始めるときの色の割り当て（FR-01, FR-01a） */
 function freshColorMap(s: Settings): ColorMap {
@@ -32,6 +40,11 @@ export function App() {
   const [restoreRequest, setRestoreRequest] = useState<{ node: PosNode; seq: number } | null>(null);
   // 最後にバックアップをダウンロードした日時（NFR-06）
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(loadLastBackupAt);
+  const [shared, setShared] = useState<Shared | null>(null);
+  const closeShared = () => {
+    if (tab === 'shared') setTab('data');
+    setShared(null);
+  };
 
   const changeSettings = (s: Settings) => {
     // 固定にしたとき・固定の対応を変えたときは、すぐに今の盤面にも反映する
@@ -57,7 +70,22 @@ export function App() {
             {t.label}
           </button>
         ))}
-        <span className="title">ぷよぷよ考察ツール</span>
+        {shared && (
+          <span className={tab === 'shared' ? 'sharedtab on' : 'sharedtab'}>
+            <button
+              title={shared.fileName}
+              onClick={(e) => {
+                setTab('shared');
+                e.currentTarget.blur();
+              }}
+            >
+              共有グラフ
+            </button>
+            <button className="x" title="共有グラフを閉じる" aria-label="共有グラフを閉じる" onClick={closeShared}>
+              ×
+            </button>
+          </span>
+        )}
       </nav>
       {store.writeError && <div className="banner-error">{store.writeError}</div>}
       {tab !== 'data' && store.status === 'ready' && backupOverdue(store.graph, lastBackupAt, new Date()) && (
@@ -92,13 +120,30 @@ export function App() {
           direction={settings.graphDirection}
           colorMap={colorMap}
           active={tab === 'graph'}
-          onRestore={(node) => {
-            setRestoreRequest((r) => ({ node, seq: (r?.seq ?? 0) + 1 }));
-            setTab('toko');
+          title="局面グラフ（全体）"
+          emptyNote="まだ保存した局面がありません。とこぷよ画面で「保存」すると、ここに出ます"
+          edit={{
+            onRestore: (node) => {
+              setRestoreRequest((r) => ({ node, seq: (r?.seq ?? 0) + 1 }));
+              setTab('toko');
+            },
+            onApply: store.applyPlan,
           }}
-          onApply={store.applyPlan}
         />
       </div>
+      {shared && (
+        <div className="screen" hidden={tab !== 'shared'}>
+          <GraphScreen
+            key={shared.seq}
+            graph={shared.graph}
+            direction={settings.graphDirection}
+            colorMap={colorMap}
+            active={tab === 'shared'}
+            title={`共有グラフ：${shared.fileName}（見るだけ。自分のデータには入らない）`}
+            emptyNote="局面がありません"
+          />
+        </div>
+      )}
       {tab === 'data' && (
         <DataScreen
           settings={settings}
@@ -108,6 +153,10 @@ export function App() {
           onDownloaded={(at) => {
             setLastBackupAt(at);
             saveLastBackupAt(at);
+          }}
+          onViewShared={(graph, fileName) => {
+            setShared((s) => ({ graph, fileName, seq: (s?.seq ?? 0) + 1 }));
+            setTab('shared');
           }}
         />
       )}

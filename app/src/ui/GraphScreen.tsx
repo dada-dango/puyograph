@@ -26,11 +26,20 @@ interface Props {
   graph: Graph;
   colorMap: ColorMap;
   active: boolean;
-  onRestore: (node: PosNode) => void;
-  /** 局面をまとめて削除する（FR-28） */
-  /** 局面の削除・一覧からの配ぷよの削除を反映する */
-  onApply: (plan: RemovalPlan) => void;
   direction: GraphDirection;
+  /** 見出し */
+  title: string;
+  /**
+   * 自分のグラフのときだけ渡す。渡さなければ見るだけ（共有グラフ。FR-52）：
+   * 始める・削除・一覧から消すは出さない
+   */
+  edit?: {
+    onRestore: (node: PosNode) => void;
+    /** 局面の削除・一覧からの配ぷよの削除を反映する（FR-26a, FR-28） */
+    onApply: (plan: RemovalPlan) => void;
+  };
+  /** グラフが空のときの文 */
+  emptyNote: string;
 }
 
 export function GraphScreen(props: Props) {
@@ -41,7 +50,7 @@ export function GraphScreen(props: Props) {
   );
 }
 
-function GraphScreenInner({ graph, colorMap, direction, active, onRestore, onApply }: Props) {
+function GraphScreenInner({ graph, colorMap, direction, active, title, edit, emptyNote }: Props) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** 検索に当てはまった局面 */
@@ -140,33 +149,37 @@ function GraphScreenInner({ graph, colorMap, direction, active, onRestore, onApp
           key={selected?.id}
           node={selected}
           colorMap={colorMap}
-          onRemoveRoute={(n, h) => {
-            // 消える線・配ぷよ・局面を数えて確認する。取り消しはできない（FR-26a）
-            const r = confirmRouteRemoval(graph, n.id, h);
-            if (typeof r === 'string') return r;
-            if (r) {
-              onApply(r);
-              if (r.deletedNodes.some((d) => d.id === n.id)) setSelectedId(null);
+          edit={
+            edit && {
+              onRemoveRoute: (n, h) => {
+                // 消える線・配ぷよ・局面を数えて確認する。取り消しはできない（FR-26a）
+                const r = confirmRouteRemoval(graph, n.id, h);
+                if (typeof r === 'string') return r;
+                if (r) {
+                  edit.onApply(r);
+                  if (r.deletedNodes.some((d) => d.id === n.id)) setSelectedId(null);
+                }
+                return null;
+              },
+              onRestore: edit.onRestore,
+              onDelete: (n) => {
+                // 消える局面の数を出して確認する。取り消しはできない（FR-28）
+                const plan = confirmNodeDeletion(graph, n.id);
+                if (!plan) return;
+                edit.onApply(plan);
+                setSelectedId(null);
+              },
             }
-            return null;
-          }}
-          onRestore={onRestore}
-          onDelete={(n) => {
-            // 消える局面の数を出して確認する。取り消しはできない（FR-28）
-            const plan = confirmNodeDeletion(graph, n.id);
-            if (!plan) return;
-            onApply(plan);
-            setSelectedId(null);
-          }}
+          }
         />
       </section>
 
       <section className="panel graph">
-        <h2>局面グラフ（全体）</h2>
+        <h2>{title}</h2>
         <div className="canvas">
           {graph.nodes.size === 0 ? (
             <p className="note" style={{ padding: 16 }}>
-              まだ保存した局面がありません。とこぷよ画面で「保存」すると、ここに出ます
+              {emptyNote}
             </p>
           ) : (
             <ReactFlow
@@ -188,9 +201,6 @@ function GraphScreenInner({ graph, colorMap, direction, active, onRestore, onApp
             </ReactFlow>
           )}
         </div>
-        <p className="note">
-          手数ごとに層を分け、左から右へ進む。線の上は置いたツモ（数字は軸ぷよの列）。ドラッグでスクロール、ホイールで拡大縮小、各局面の「－」で部分木を折りたたむ
-        </p>
       </section>
     </main>
   );
@@ -282,7 +292,6 @@ function SearchPanel({
             </tbody>
           </table>
         </form>
-        <p className="note">タグ・メモは、入力した文字を含むものが一致。当てはまった局面はグラフで青く囲む</p>
       </div>
 
       <div className="panel results">
@@ -329,15 +338,16 @@ function SearchPanel({
 function SelectedPanel({
   node,
   colorMap,
-  onRestore,
-  onDelete,
-  onRemoveRoute,
+  edit,
 }: {
   node: PosNode | null;
   colorMap: ColorMap;
-  onRestore: (n: PosNode) => void;
-  onDelete: (n: PosNode) => void;
-  onRemoveRoute: (n: PosNode, haipuyo: string) => string | null;
+  /** 渡さなければ見るだけ */
+  edit?: {
+    onRestore: (n: PosNode) => void;
+    onDelete: (n: PosNode) => void;
+    onRemoveRoute: (n: PosNode, haipuyo: string) => string | null;
+  };
 }) {
   if (!node) {
     return (
@@ -372,19 +382,23 @@ function SelectedPanel({
             </p>
           )}
           <p className="memo">{node.memo || <span className="note">メモなし</span>}</p>
-          <RouteList node={node} onRemove={(h) => onRemoveRoute(node, h)} />
-          <p className="note" style={{ margin: '6px 0 4px' }}>
-            始めるときは、代表の配ぷよ <code>{node.haipuyo}</code> の続きを新しく作る
-          </p>
-          <button
-            className="main"
-            onClick={(e) => {
-              onRestore(node);
-              e.currentTarget.blur();
-            }}
-          >
-            この局面から始める
-          </button>
+          <RouteList node={node} onRemove={edit && ((h) => edit.onRemoveRoute(node, h))} />
+          {edit && (
+            <>
+              <p className="note" style={{ margin: '6px 0 4px' }}>
+                始めるときは、代表の配ぷよ <code>{node.haipuyo}</code> の続きを新しく作る
+              </p>
+              <button
+                className="main"
+                onClick={(e) => {
+                  edit.onRestore(node);
+                  e.currentTarget.blur();
+                }}
+              >
+                この局面から始める
+              </button>
+            </>
+          )}
           <button
             className="small"
             style={{ marginTop: 6 }}
@@ -395,16 +409,18 @@ function SelectedPanel({
           >
             盤面を画像で保存
           </button>{' '}
-          <button
-            className="small danger"
-            style={{ marginTop: 6 }}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onDelete(node);
-            }}
-          >
-            削除
-          </button>
+          {edit && (
+            <button
+              className="small danger"
+              style={{ marginTop: 6 }}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                edit.onDelete(node);
+              }}
+            >
+              削除
+            </button>
+          )}
         </div>
       </div>
     </div>

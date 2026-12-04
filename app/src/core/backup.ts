@@ -12,6 +12,7 @@ import { isNormalized, MAX_MOVES } from './haipuyo';
 import {
   cleanTags,
   edgeId,
+  emptyGraph,
   MAX_SUFFIX_LENGTH,
   nextSuffix,
   nodeId,
@@ -231,6 +232,14 @@ export function mergeInto(g: Graph, nodes: readonly PosNode[], edges: readonly M
     createdEdges,
     renamed,
   };
+}
+
+/**
+ * 他人のファイルを、自分のデータとは別のグラフにする（FR-52。見るだけで、保存しない）。
+ * 空のグラフに取り込むのと同じ手順なので、合流先の一覧の広げ方・名前の付け方も自分のデータと同じになる
+ */
+export function graphFromBackup(nodes: readonly PosNode[], edges: readonly MoveEdge[], now: string): Graph {
+  return mergeInto(emptyGraph(), nodes, edges, now).graph;
 }
 
 /** 最後のバックアップからこの日数たったら、ダウンロードを促す（NFR-06） */

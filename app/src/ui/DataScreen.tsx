@@ -5,6 +5,7 @@ import { COLOR_NAMES, PUYO_COLORS, type ColorMap } from './colors';
 import { GRAPH_BG_PRESETS, type Settings } from './settings';
 import { BackupPanel } from './BackupPanel';
 import type { GraphStore } from './useGraphStore';
+import type { Graph } from '../core/graph';
 
 interface Props {
   settings: Settings;
@@ -12,9 +13,10 @@ interface Props {
   store: GraphStore;
   lastBackupAt: string | null;
   onDownloaded: (at: string) => void;
+  onViewShared: (graph: Graph, fileName: string) => void;
 }
 
-export function DataScreen({ settings, onChange, store, lastBackupAt, onDownloaded }: Props) {
+export function DataScreen({ settings, onChange, store, lastBackupAt, onDownloaded, onViewShared }: Props) {
   const set = (patch: Partial<Settings>) => onChange({ ...settings, ...patch });
 
   /** 記号 letter の色を color にする（ほかの記号と入れ替えて、4色が1つずつになるようにする） */
@@ -27,7 +29,12 @@ export function DataScreen({ settings, onChange, store, lastBackupAt, onDownload
 
   return (
     <main className="data">
-      <BackupPanel store={store} lastBackupAt={lastBackupAt} onDownloaded={onDownloaded} />
+      <BackupPanel
+        store={store}
+        lastBackupAt={lastBackupAt}
+        onDownloaded={onDownloaded}
+        onViewShared={onViewShared}
+      />
 
       <section className="panel">
         <h2>設定</h2>
@@ -128,11 +135,6 @@ export function DataScreen({ settings, onChange, store, lastBackupAt, onDownload
             </label>
           ))}
         </div>
-        <p className="note">
-          ABCD は出てきた順に付く記号なので、固定すると「最初に出た色は A の色、2番目に出た色は B の色…」になる。
-          配ぷよ指定で RGYP 表記を入れるときは、固定なら色の出てくる順を割り当てに合わせる（合わないものは弾く）。
-          ランダムなら、その配ぷよの間だけ入力した色で表示する
-        </p>
       </section>
     </main>
   );

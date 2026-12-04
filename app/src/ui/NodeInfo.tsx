@@ -105,7 +105,8 @@ export function RouteList({
   node: PosNode;
   /** とこぷよ中の今の配ぷよ（一覧になければ、そう書き添える） */
   current?: string;
-  onRemove: (haipuyo: string) => string | null;
+  /** 渡さなければ × を出さない（共有グラフは見るだけ） */
+  onRemove?: (haipuyo: string) => string | null;
 }) {
   const [error, setError] = useState('');
   return (
@@ -117,7 +118,7 @@ export function RouteList({
         {node.routes.map((r) => (
           <li key={r}>
             <code className={r === current ? 'cur' : undefined}>{formatHaipuyo(r)}</code>
-            {r.length > 2 && (
+            {onRemove && r.length > 2 && (
               <button
                 className="x"
                 title={

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupOverdue, exportGraph, exportV1, mergeInto, parseBackup } from './backup';
+import { backupOverdue, exportGraph, exportV1, graphFromBackup, mergeInto, parseBackup } from './backup';
 import { emptyGraph, nodeId, nodeName, savePath, updateNode, type Graph, type PathStep } from './graph';
 import { newGame, placeCurrent, playLine } from './game';
 import { fieldToString } from './field';
@@ -37,6 +37,15 @@ describe('書き出しと読み込み（FR-50）', () => {
     const m = mergeInto(emptyGraph(), r.nodes, r.edges, T);
     expect([...m.graph.nodes.values()]).toEqual([...g.nodes.values()]);
     expect(m.createdNodes).toHaveLength(3);
+  });
+
+  it('他人のデータは、自分のデータと別のグラフになる（FR-52）', () => {
+    const r = roundTrip(g);
+    if (!r.ok) throw new Error(r.reason);
+    const shared = graphFromBackup(r.nodes, r.edges, T);
+    expect([...shared.nodes.values()]).toEqual([...g.nodes.values()]);
+    expect([...shared.edges.values()]).toEqual([...g.edges.values()]);
+    expect(shared).not.toBe(g);
   });
 
   it('同じデータを読み込んでも何も増えない', () => {

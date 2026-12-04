@@ -5,8 +5,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   canPlace,
-  canRedo,
-  canUndo,
   currentField,
   currentHaipuyo,
   currentMove,
@@ -53,8 +51,8 @@ import {
 import type { Settings } from './settings';
 import { saveFieldImage } from './image';
 
-/** ↑ を2回続けて押したとみなす間隔（FR-12。触りながら調整する） */
-const UP_DOUBLE_MS = 350;
+/** ↑↑・SS を2回続けて押したとみなす間隔（FR-12。触りながら調整する） */
+const DOUBLE_PRESS_MS = 350;
 /** ←→ を押しっぱなしにしたとき、動き続けるまでの待ち時間と、動く間隔 */
 const REPEAT_DELAY_MS = 150;
 const REPEAT_INTERVAL_MS = 100;
@@ -109,6 +107,7 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
   /** Space で盤面を止めているか（連鎖中も止まる） */
   const [paused, setPaused] = useState(false);
   const lastUp = useRef(0);
+  const lastS = useRef(0);
   /** Ctrl を押している間に、ほかのキーを押したか */
   const ctrlCombo = useRef<boolean | null>(null);
   /** ←→ の押しっぱなし */
@@ -300,6 +299,40 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
         }
         return;
       }
+      // 1手戻る・進むは、連鎖中や止めている間も効く。アニメーションは打ち切る
+      const jump = (next: GameState) => {
+        stopHold();
+        setAnim(null);
+        setPaused(false);
+        changeGame(next);
+        e.preventDefault();
+      };
+      if (key === 'b' && !e.repeat) return jump(undo(game));
+      if (key === 'n' && !e.repeat) return jump(redo(game));
+      if (key === 'ArrowUp') {
+        e.preventDefault();
+        if (e.repeat) return;
+        const now = performance.now();
+        if (now - lastUp.current < DOUBLE_PRESS_MS) {
+          lastUp.current = 0;
+          jump(undo(game));
+        } else {
+          lastUp.current = now;
+        }
+        return;
+      }
+      if (key === 's') {
+        // S を2回続けて押すと保存
+        if (e.repeat) return;
+        const now = performance.now();
+        if (now - lastS.current < DOUBLE_PRESS_MS) {
+          lastS.current = 0;
+          if (store.status === 'ready') doSave();
+        } else {
+          lastS.current = now;
+        }
+        return;
+      }
       if (paused) {
         // 止めている間は盤面が変わる操作を受け付けない
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
@@ -329,23 +362,6 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
         case 'ArrowDown':
           if (!e.repeat) doPlace();
           break;
-        case 'ArrowUp': {
-          if (e.repeat) break;
-          const now = performance.now();
-          if (now - lastUp.current < UP_DOUBLE_MS) {
-            lastUp.current = 0;
-            changeGame(undo(game));
-          } else {
-            lastUp.current = now;
-          }
-          break;
-        }
-        case 'b':
-          changeGame(undo(game));
-          break;
-        case 'n':
-          changeGame(redo(game));
-          break;
         default:
           return;
       }
@@ -356,7 +372,8 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
         // Ctrl だけを押して離したとき（FR-12b：設定で動きを選ぶ）
         const alone = ctrlCombo.current === false;
         ctrlCombo.current = null;
-        if (alone && active && !anim && !paused && !isTyping(e.target)) {
+        // 連鎖中や止めている間も効く（始め直すとアニメーションと停止は解ける）
+        if (alone && active && !isTyping(e.target)) {
           if (settings.ctrlAction === 'restart') restart();
           else startNew('');
         }
@@ -397,7 +414,6 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
       <div className="half-left">
         <section className="panel boardpanel">
           <h2>
-            盤面
             {/* 場所はいつも取っておき、見せるかどうかだけ切り替える（盤面がずれないように） */}
             <span className="paused-label" style={{ visibility: paused ? 'visible' : 'hidden' }}>
               停止中（Space で再開）
@@ -411,7 +427,6 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
             banner={frame?.chain ? `${frame.chain}連鎖` : undefined}
             paused={paused}
           />
-          <p className="note">いちばん上の段＝13段目（消えない段）。小さい丸＝置いたときに止まる位置</p>
           <div className="haipuyo">
             <div>
               手数 <b>{k}</b>
@@ -496,7 +511,7 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
 
           <div className="keys">
             <kbd>←</kbd>
-            <kbd>→</kbd> 移動（押しっぱなしで動き続ける）
+            <kbd>→</kbd> 移動
             <br />
             <kbd>Z</kbd>
             <kbd>C</kbd> {rotationSwapped ? '右' : '左'}回転　<kbd>X</kbd>
@@ -505,13 +520,16 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
             <kbd>↓</kbd> 設置
             <br />
             <kbd>B</kbd> または <kbd>↑</kbd>
-            <kbd>↑</kbd> 1手戻る{!canUndo(game) && <span className="off">（戻れない）</span>}
+            <kbd>↑</kbd> 1手戻る
             <br />
-            <kbd>N</kbd> 1手進む{!canRedo(game) && <span className="off">（進めない）</span>}
+            <kbd>N</kbd> 1手進む
+            <br />
+            <kbd>S</kbd>
+            <kbd>S</kbd> 保存
             <br />
             <kbd>Ctrl</kbd> {settings.ctrlAction === 'restart' ? '同じ配ぷよで最初からやり直す' : '新しい配ぷよで始める'}
             <br />
-            <kbd>Space</kbd> 盤面を止める・動かす（連鎖中も）
+            <kbd>Space</kbd> 盤面を止める・動かす
           </div>
         </section>
       </div>
@@ -519,7 +537,7 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
       <div className="half-right">
         <section className="panel graphpanel">
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h2>局所グラフ（全体グラフを今の局面のまわりで切り抜いたもの）</h2>
+            <h2>局所グラフ</h2>
             {/* 手が進んだときの動き方の設定（ここで切り替える。ブラウザに覚えておく） */}
             <span className="note" style={{ marginBottom: 8 }}>
               手が進んだとき：

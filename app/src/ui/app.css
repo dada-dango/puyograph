@@ -16,6 +16,12 @@ body {
   background: #414b57; border-radius: 6px 6px 0 0;
 }
 .tabs button.on { background: #f3f4f6; color: #222; font-weight: bold; }
+/* 共有グラフのタブ（FR-52）。自分のタブと見分けがつくように色を変え、× で閉じる */
+.tabs .sharedtab { display: flex; }
+.tabs .sharedtab button { background: #5b4a7a; padding-right: 8px; border-radius: 6px 0 0 0; }
+.tabs .sharedtab button.x { padding: 8px 10px 8px 4px; border-radius: 0 6px 0 0; }
+.tabs .sharedtab button.x:hover { color: #fff; }
+.tabs .sharedtab.on button { background: #ece6f6; color: #222; font-weight: bold; }
 .tabs .title { margin-left: auto; color: #aaa; padding: 8px 4px; font-size: 12px; }
 
 .panel { background: #fff; border: 1px solid #d5d8dc; border-radius: 8px; padding: 12px; min-height: 0; }

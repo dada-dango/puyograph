@@ -6,7 +6,16 @@
  * - v1.3 までのデータの控え（FR-26b）があれば、それもダウンロードできる
  */
 import { useEffect, useRef, useState } from 'react';
-import { backupOverdue, BACKUP_REMIND_DAYS, exportGraph, exportV1, mergeInto, parseBackup } from '../core/backup';
+import {
+  backupOverdue,
+  BACKUP_REMIND_DAYS,
+  exportGraph,
+  exportV1,
+  graphFromBackup,
+  mergeInto,
+  parseBackup,
+} from '../core/backup';
+import type { Graph } from '../core/graph';
 import { isPersisted, loadV1Backup } from '../storage/db';
 import { downloadBlob } from './image';
 import type { GraphStore } from './useGraphStore';
@@ -15,6 +24,8 @@ interface Props {
   store: GraphStore;
   lastBackupAt: string | null;
   onDownloaded: (at: string) => void;
+  /** 他人のファイルを、共有グラフとして開く（FR-52） */
+  onViewShared: (graph: Graph, fileName: string) => void;
 }
 
 /** ファイル名に使う日時（例：20261128-1530） */
@@ -36,11 +47,13 @@ function formatDate(iso: string): string {
   return days <= 0 ? `${s}（今日）` : `${s}（${days}日前）`;
 }
 
-export function BackupPanel({ store, lastBackupAt, onDownloaded }: Props) {
+export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }: Props) {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [v1, setV1] = useState<number>(0);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** ファイルを選んだあとにすること：自分のデータに取り込むか、他人のデータとして見るか */
+  const fileMode = useRef<'import' | 'view'>('import');
 
   useEffect(() => {
     void isPersisted().then(setPersisted);
@@ -54,7 +67,7 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded }: Props) {
 
   const downloadAll = () => {
     const now = new Date();
-    downloadJson(exportGraph(store.graph, now.toISOString()), `puyo-kousatsu-backup-${stamp(now)}.json`);
+    downloadJson(exportGraph(store.graph, now.toISOString()), `puyograph-backup-${stamp(now)}.json`);
     onDownloaded(now.toISOString());
     setMessage({ text: `${store.graph.nodes.size.toLocaleString()} 局面をダウンロードしました` });
   };
@@ -63,7 +76,22 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded }: Props) {
     const b = await loadV1Backup();
     if (!b) return;
     const now = new Date();
-    downloadJson(exportV1(b.nodes, b.edges, now.toISOString()), `puyo-kousatsu-v1-${stamp(now)}.json`);
+    downloadJson(exportV1(b.nodes, b.edges, now.toISOString()), `puyograph-v1-${stamp(now)}.json`);
+  };
+
+  /** 他人のファイルを共有グラフで開く。自分のデータは変えない（FR-52） */
+  const viewFile = async (file: File) => {
+    setMessage(null);
+    const r = parseBackup(await file.text());
+    if (!r.ok) {
+      setMessage({ text: `読み込めませんでした：${r.reason}`, error: true });
+      return;
+    }
+    if (r.nodes.length === 0) {
+      setMessage({ text: 'ファイルに局面がありません', error: true });
+      return;
+    }
+    onViewShared(graphFromBackup(r.nodes, r.edges, new Date().toISOString()), file.name);
   };
 
   const importFile = async (file: File) => {
@@ -126,7 +154,6 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded }: Props) {
         <button className="primary" disabled={empty} onClick={downloadAll}>
           全データをダウンロード
         </button>
-        <button onClick={() => fileRef.current?.click()}>ファイルを読み込む</button>
         <input
           ref={fileRef}
           type="file"
@@ -135,15 +162,33 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded }: Props) {
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (f) void importFile(f);
+            if (!f) return;
+            if (fileMode.current === 'view') void viewFile(f);
+            else void importFile(f);
           }}
         />
       </div>
+      <h3>ファイルを読み込む</h3>
+      <div className="row">
+        <button
+          onClick={() => {
+            fileMode.current = 'import';
+            fileRef.current?.click();
+          }}
+        >
+          自分のデータとして取り込む
+        </button>
+        <button
+          onClick={() => {
+            fileMode.current = 'view';
+            fileRef.current?.click();
+          }}
+        >
+          他人のデータを見る
+        </button>
+      </div>
+      <p className="note">他人のデータは「共有グラフ」タブで見るだけ。自分のデータには入らず、閉じると消える</p>
       {message && <p className={message.error ? 'error' : 'note'}>{message.text}</p>}
-      <p className="note">
-        読み込むときは、今のデータとまとめて取り込む（同じ盤面の局面は1つにする）。今のデータは消えない。
-        ブラウザのデータを消すと保存した局面も消えるので、ときどきダウンロードしておくと安心
-      </p>
       {v1 > 0 && (
         <p className="note">
           v1.3 まで（盤面でまとめる前）のデータの控えが {v1.toLocaleString()} 局面あります。{' '}
