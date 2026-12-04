@@ -6,7 +6,7 @@
  * ノードをクリックすると、その局面に移る（FR-27）。ドラッグで周りも見られる。
  */
 import { memo, useDeferredValue, useEffect, useMemo, useRef } from 'react';
-import { ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { fieldToString } from '../core/field';
 import { playLine, type GameState } from '../core/game';
@@ -15,6 +15,11 @@ import type { ColorMap } from './colors';
 import type { GraphDirection } from './settings';
 import { edgeTypes, NODE_H, NODE_W, nodeTypes } from './GraphParts';
 import { flowNodes, layoutFlow, ROOT, type ExtraEdge, type ExtraNode } from './graphLayout';
+
+/** 押したボタンからフォーカスを外す（キー操作は window で受けるため） */
+const blurActive = () => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+};
 
 /** 移り先。プレイ履歴の中なら cursor、外なら保存した局面 */
 export type GraphTarget = { kind: 'line'; cursor: number } | { kind: 'node'; node: PosNode };
@@ -138,6 +143,9 @@ function LocalGraphInner(props: Props) {
           if (node) onSelect({ kind: 'node', node });
         }
       }}
-    />
+    >
+      {/* 拡大・縮小のボタン（全体表示はなし）。押したあとはフォーカスを外し、Space などのキーがボタンに取られないようにする */}
+      <Controls showInteractive={false} showFitView={false} onZoomIn={blurActive} onZoomOut={blurActive} />
+    </ReactFlow>
   );
 }

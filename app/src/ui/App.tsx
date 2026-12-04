@@ -14,7 +14,7 @@ type Tab = 'toko' | 'graph' | 'shared' | 'data';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'toko', label: 'とこぷよ' },
   { id: 'graph', label: '全体グラフ' },
-  { id: 'data', label: 'データ' },
+  { id: 'data', label: 'データ・設定' },
 ];
 
 /** 他人のファイルから作った共有グラフ（FR-52）。保存しないので、再読み込みすると消える */
@@ -94,7 +94,7 @@ export function App() {
             ? `最後のバックアップから${BACKUP_REMIND_DAYS}日以上たっています。`
             : 'まだ一度もバックアップしていません。'}
           <button className="small" onClick={() => setTab('data')}>
-            データ画面でダウンロード
+            「データ・設定」でダウンロード
           </button>
         </div>
       )}
@@ -139,7 +139,7 @@ export function App() {
             direction={settings.graphDirection}
             colorMap={colorMap}
             active={tab === 'shared'}
-            title={`共有グラフ：${shared.fileName}（見るだけ。自分のデータには入らない）`}
+            title={`共有グラフ：${shared.fileName}`}
             emptyNote="局面がありません"
           />
         </div>

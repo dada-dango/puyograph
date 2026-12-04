@@ -1,7 +1,7 @@
 /**
  * バックアップ（FR-50, NFR-06。mockup/data.html）
  * - 全データを JSON ファイル1つでダウンロードする。読み込むと、今のデータとまとめて取り込む
- * - 最後にダウンロードした日時と、ブラウザの永続化が認められているかを出す
+ * - 最後にダウンロードした日時を出す（永続化の申請は保存のたびに裏で行い、結果は出さない）
  * - しばらくダウンロードしていなければ、ダウンロードを促す
  * - v1.3 までのデータの控え（FR-26b）があれば、それもダウンロードできる
  */
@@ -16,7 +16,7 @@ import {
   parseBackup,
 } from '../core/backup';
 import type { Graph } from '../core/graph';
-import { isPersisted, loadV1Backup } from '../storage/db';
+import { loadV1Backup } from '../storage/db';
 import { downloadBlob } from './image';
 import type { GraphStore } from './useGraphStore';
 
@@ -48,7 +48,6 @@ function formatDate(iso: string): string {
 }
 
 export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }: Props) {
-  const [persisted, setPersisted] = useState<boolean | null>(null);
   const [v1, setV1] = useState<number>(0);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -56,7 +55,6 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
   const fileMode = useRef<'import' | 'view'>('import');
 
   useEffect(() => {
-    void isPersisted().then(setPersisted);
     void loadV1Backup()
       .then((b) => setV1(b?.nodes.length ?? 0))
       .catch(() => setV1(0));
@@ -133,16 +131,6 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
         </dd>
         <dt>最後のダウンロード</dt>
         <dd>{lastBackupAt ? formatDate(lastBackupAt) : 'まだありません'}</dd>
-        <dt>永続化</dt>
-        <dd>
-          {persisted === true ? (
-            <span className="ok">認められています</span>
-          ) : persisted === false ? (
-            <span className="unsaved">認められていません（ブラウザが空き容量不足のときに消すことがあります）</span>
-          ) : (
-            <span className="note">調べられません</span>
-          )}
-        </dd>
       </dl>
       {overdue && (
         <div className="warn">
@@ -187,7 +175,6 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
           他人のデータを見る
         </button>
       </div>
-      <p className="note">他人のデータは「共有グラフ」タブで見るだけ。自分のデータには入らず、閉じると消える</p>
       {message && <p className={message.error ? 'error' : 'note'}>{message.text}</p>}
       {v1 > 0 && (
         <p className="note">

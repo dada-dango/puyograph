@@ -87,7 +87,7 @@ export function useGraphStore(): GraphStore {
       .then(() => setWriteError(null))
       .catch((e) => {
         console.error(e);
-        setWriteError('ブラウザ内への保存に失敗しました。データ画面からバックアップをとってください');
+        setWriteError('ブラウザ内への保存に失敗しました。「データ・設定」タブからバックアップをとってください');
       });
   };
 

@@ -125,16 +125,6 @@ export async function loadV1Backup(): Promise<{ nodes: V1Node[]; edges: V1Edge[]
   return nodes.length === 0 ? null : { nodes, edges };
 }
 
-/** 永続化が認められているか（データ画面に出す）。調べられないときは null */
-export async function isPersisted(): Promise<boolean | null> {
-  try {
-    if (!navigator.storage?.persisted) return null;
-    return await navigator.storage.persisted();
-  } catch {
-    return null;
-  }
-}
-
 /**
  * データを自動で消さないよう、ブラウザに永続化を申請する（6.3）。
  * 結果（認められたか）を返す。使えないブラウザでは false
