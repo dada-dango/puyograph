@@ -136,6 +136,10 @@ export function DataScreen({ settings, onChange, store, lastBackupAt, onDownload
           ))}
         </div>
       </section>
+
+      <p className="note disclaimer">
+        本ツールは非公式のファンツールで、株式会社セガとは関係ありません。「ぷよぷよ」は株式会社セガの登録商標です。
+      </p>
     </main>
   );
 }
