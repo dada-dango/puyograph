@@ -17,13 +17,13 @@ export function confirmRouteRemoval(g: Graph, id: string, haipuyo: string): Remo
   const lines = [`「${formatHaipuyo(haipuyo)}」を「この形になる配ぷよ」から消します。`, ''];
   for (const p of cutFrom) lines.push(`・${nodeName(p)} → ${nodeName(node)} の線を消します`);
   if (plan.removedRoutes > 0) {
-    lines.push(`・つながりがなくなる配ぷよ ${plan.removedRoutes} 個を、一覧から消します（この局面と、その先の局面の分）`);
+    lines.push(`・つながりがなくなる配ぷよ ${plan.removedRoutes} 個を、一覧から消します（この盤面と、その先の盤面の分）`);
   }
   if (plan.deletedNodes.length > 0) {
     lines.push(
       selfDeleted
-        ? `・この局面はつながりがなくなるので、その先も含めて ${plan.deletedNodes.length} 局面を削除します`
-        : `・つながりがなくなる ${plan.deletedNodes.length} 局面を削除します`,
+        ? `・この盤面はつながりがなくなるので、その先も含めて ${plan.deletedNodes.length} 盤面を削除します`
+        : `・つながりがなくなる ${plan.deletedNodes.length} 盤面を削除します`,
     );
   }
   lines.push('', '取り消しはできません。よろしいですか？');
@@ -37,12 +37,12 @@ export function confirmNodeDeletion(g: Graph, id: string): RemovalPlan | null {
   const rest = plan.deletedNodes.length - 1;
   const lines = [
     rest > 0
-      ? `「${nodeName(node)}」と、その先の ${rest} 局面（合わせて ${plan.deletedNodes.length} 局面）を削除します。`
+      ? `「${nodeName(node)}」と、その先の ${rest} 盤面（合わせて ${plan.deletedNodes.length} 盤面）を削除します。`
       : `「${nodeName(node)}」を削除します。`,
-    'ほかの局面からもつながっている局面（合流点）と、そこから先は残します。',
+    'ほかの盤面からもつながっている盤面（合流点）と、そこから先は残します。',
   ];
   if (plan.removedRoutes > 0) {
-    lines.push(`残る局面の「この形になる配ぷよ」からも、つながりがなくなる配ぷよ ${plan.removedRoutes} 個を消します。`);
+    lines.push(`残る盤面の「この形になる配ぷよ」からも、つながりがなくなる配ぷよ ${plan.removedRoutes} 個を消します。`);
   }
   lines.push('', '取り消しはできません。よろしいですか？');
   return window.confirm(lines.join('\n')) ? plan : null;

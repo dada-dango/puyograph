@@ -214,6 +214,8 @@ export function flowNodes(layout: FlowLayout, graph: Graph, d: NodeDecoration): 
       width: NODE_W,
       height: NODE_H,
       draggable: false,
+      // ノードが重なったときも、選んだ局面（局所グラフでは今の局面）は最前面に出す（暫定対応）
+      zIndex: id === d.selectedId ? 1000 : 0,
     });
   }
   return out;

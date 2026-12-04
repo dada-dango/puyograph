@@ -328,7 +328,7 @@ function SearchPanel({
             </tbody>
           </table>
         )}
-        {result?.ok && result.nodes.length > 0 && <p className="note">クリックでグラフ上のその局面へ移動</p>}
+        {result?.ok && result.nodes.length > 0 && <p className="note">クリックでグラフ上のその盤面へ移動</p>}
       </div>
     </>
   );
@@ -352,8 +352,8 @@ function SelectedPanel({
   if (!node) {
     return (
       <div className="panel">
-        <h2>選択中の局面</h2>
-        <p className="note">グラフの局面か、検索結果をクリックしてください</p>
+        <h2>選択中の盤面</h2>
+        <p className="note">グラフの盤面か、検索結果をクリックしてください</p>
       </div>
     );
   }
@@ -395,7 +395,7 @@ function SelectedPanel({
                   e.currentTarget.blur();
                 }}
               >
-                この局面から始める
+                この盤面から始める
               </button>
             </>
           )}

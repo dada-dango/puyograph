@@ -120,8 +120,8 @@ export function App() {
           direction={settings.graphDirection}
           colorMap={colorMap}
           active={tab === 'graph'}
-          title="局面グラフ（全体）"
-          emptyNote="まだ保存した局面がありません。とこぷよ画面で「保存」すると、ここに出ます"
+          title="全体グラフ"
+          emptyNote="まだ保存した盤面がありません。とこぷよ画面で「保存」すると、ここに出ます"
           edit={{
             onRestore: (node) => {
               setRestoreRequest((r) => ({ node, seq: (r?.seq ?? 0) + 1 }));
@@ -140,7 +140,7 @@ export function App() {
             colorMap={colorMap}
             active={tab === 'shared'}
             title={`共有グラフ：${shared.fileName}`}
-            emptyNote="局面がありません"
+            emptyNote="盤面がありません"
           />
         </div>
       )}

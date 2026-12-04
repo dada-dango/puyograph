@@ -67,7 +67,7 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
     const now = new Date();
     downloadJson(exportGraph(store.graph, now.toISOString()), `puyograph-backup-${stamp(now)}.json`);
     onDownloaded(now.toISOString());
-    setMessage({ text: `${store.graph.nodes.size.toLocaleString()} 局面をダウンロードしました` });
+    setMessage({ text: `${store.graph.nodes.size.toLocaleString()} 盤面をダウンロードしました` });
   };
 
   const downloadV1 = async () => {
@@ -86,7 +86,7 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
       return;
     }
     if (r.nodes.length === 0) {
-      setMessage({ text: 'ファイルに局面がありません', error: true });
+      setMessage({ text: 'ファイルに盤面がありません', error: true });
       return;
     }
     onViewShared(graphFromBackup(r.nodes, r.edges, new Date().toISOString()), file.name);
@@ -107,25 +107,25 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
       return;
     }
     const lines = [
-      `「${file.name}」（${r.nodes.length.toLocaleString()} 局面）を、今のデータとまとめて取り込みます。`,
+      `「${file.name}」（${r.nodes.length.toLocaleString()} 盤面）を、今のデータとまとめて取り込みます。`,
       '',
-      `・新しく増える局面：${nNew.toLocaleString()}`,
-      `・今のデータとまとめる局面（配ぷよの一覧・タグ・メモが増える）：${nUpd.toLocaleString()}`,
+      `・新しく増える盤面：${nNew.toLocaleString()}`,
+      `・今のデータとまとめる盤面（配ぷよの一覧・タグ・メモが増える）：${nUpd.toLocaleString()}`,
       `・新しく増える線：${merged.createdEdges.length.toLocaleString()}`,
     ];
-    if (merged.renamed > 0) lines.push(`・名前が重なるので番号を付け直す局面：${merged.renamed}`);
-    if (r.version === 1) lines.push('', '古い形式（v1.3 まで）のファイルなので、盤面が同じ局面をまとめてから取り込みます。');
+    if (merged.renamed > 0) lines.push(`・名前が重なるので番号を付け直す盤面：${merged.renamed}`);
+    if (r.version === 1) lines.push('', '古い形式（v1.3 まで）のファイルなので、同じ盤面をまとめてから取り込みます。');
     lines.push('', '今のデータは消えません。取り込みますか？');
     if (!window.confirm(lines.join('\n'))) return;
     store.applyImport(merged);
-    setMessage({ text: `取り込みました（新しい局面 ${nNew}、まとめた局面 ${nUpd}）` });
+    setMessage({ text: `取り込みました（新しい盤面 ${nNew}、まとめた盤面 ${nUpd}）` });
   };
 
   return (
     <section className="panel backup">
       <h2>バックアップ</h2>
       <dl>
-        <dt>保存している局面</dt>
+        <dt>保存している盤面</dt>
         <dd>
           <b>{store.graph.nodes.size.toLocaleString()}</b> 個
         </dd>
@@ -178,7 +178,7 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
       {message && <p className={message.error ? 'error' : 'note'}>{message.text}</p>}
       {v1 > 0 && (
         <p className="note">
-          v1.3 まで（盤面でまとめる前）のデータの控えが {v1.toLocaleString()} 局面あります。{' '}
+          v1.3 まで（盤面でまとめる前）のデータの控えが {v1.toLocaleString()} 盤面あります。{' '}
           <button className="small" onClick={() => void downloadV1()}>
             控えをダウンロード
           </button>

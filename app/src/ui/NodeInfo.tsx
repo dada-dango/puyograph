@@ -39,7 +39,7 @@ export function NodeInfo({
   onRemoveRoute,
 }: Props) {
   if (haipuyo === '') {
-    return <p className="note">1手目を置くと、局面に名前・タグ・メモを付けられます</p>;
+    return <p className="note">1手目を置くと、盤面に名前・タグ・メモを付けられます</p>;
   }
   const memo = node ? node.memo : draft.memo;
   const tags = node ? node.tags : draft.tags;
@@ -123,7 +123,7 @@ export function RouteList({
                 className="x"
                 title={
                   node.routes.length <= 1
-                    ? 'この配ぷよで来た線を切る（ほかに配ぷよがないので、この局面と、その先でつながりがなくなる局面も消える）'
+                    ? 'この配ぷよで来た線を切る（ほかに配ぷよがないので、この盤面と、その先でつながりがなくなる盤面も消える）'
                     : 'この配ぷよで来た線を切って、一覧から消す'
                 }
                 onClick={() => setError(onRemove(r) ?? '')}

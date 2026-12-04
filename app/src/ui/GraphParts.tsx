@@ -77,7 +77,7 @@ const PosNodeView = memo(function PosNodeView({ data }: NodeProps<FlowPosNode>) 
             data.onToggle();
           }}
         >
-          {data.collapsed ? `＋ ${data.hiddenCount}局面` : '－'}
+          {data.collapsed ? `＋ ${data.hiddenCount}盤面` : '－'}
         </button>
       ) : (
         <div className="ftoggle-space" />

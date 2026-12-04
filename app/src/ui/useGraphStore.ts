@@ -156,7 +156,7 @@ export function useGraphStore(): GraphStore {
       .then(() => setWriteError(null))
       .catch((e) => {
         console.error(e);
-        setWriteError('ブラウザ内の保存先から削除できませんでした。再読み込みすると、消した局面が戻ることがあります');
+        setWriteError('ブラウザ内の保存先から削除できませんでした。再読み込みすると、消した盤面が戻ることがあります');
       });
   }, []);
 

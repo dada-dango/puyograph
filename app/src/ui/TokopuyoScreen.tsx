@@ -187,9 +187,9 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
       return rest;
     });
     const parts: string[] = [];
-    if (r.createdNodes.length > 0) parts.push(`新しい局面 ${r.createdNodes.length}`);
-    if (r.updatedNodes.length > 0) parts.push(`配ぷよを追加した局面 ${r.updatedNodes.length}`);
-    setSaveMessage(parts.length > 0 ? `保存しました（${parts.join('、')}）` : 'すでに保存されている局面です');
+    if (r.createdNodes.length > 0) parts.push(`新しい盤面 ${r.createdNodes.length}`);
+    if (r.updatedNodes.length > 0) parts.push(`配ぷよを追加した盤面 ${r.updatedNodes.length}`);
+    setSaveMessage(parts.length > 0 ? `保存しました（${parts.join('、')}）` : 'すでに保存されている盤面です');
   };
 
   // 手数が変わったらツモは初期位置に戻す
@@ -505,7 +505,7 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
                 ? '保存先を読み込み中…'
                 : store.status === 'error'
                   ? 'ブラウザ内の保存先を開けませんでした'
-                  : saveMessage || '経路上の局面もまとめて保存'}
+                  : saveMessage || '経路上の盤面もまとめて保存'}
             </p>
           </div>
 
@@ -576,10 +576,10 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
               onSelect={onGraphSelect}
             />
           </div>
-          <p className="note">ノードをクリックするとその局面に移る。点線＝未保存。ドラッグで周りを見る、ホイールで拡大縮小</p>
+          <p className="note">ノードをクリックするとその盤面に移る。点線＝未保存。ドラッグで周りを見る、ホイールで拡大縮小</p>
         </section>
         <section className="panel">
-          <h2>局面情報</h2>
+          <h2>盤面情報</h2>
           <NodeInfo
             key={curId ?? ''}
             haipuyo={curHaipuyo}
