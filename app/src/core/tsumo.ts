@@ -15,8 +15,6 @@ export interface TsumoPos {
   rot: Rotation;
 }
 
-export const ROTATION_NAMES = ['上', '右', '下', '左'] as const;
-
 /** 毎回、左から3列目に、軸ぷよが下・子ぷよが上の縦向きで出てくる */
 export const INITIAL_POS: TsumoPos = { col: 2, rot: 0 };
 

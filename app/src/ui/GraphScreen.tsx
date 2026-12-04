@@ -115,27 +115,27 @@ function GraphScreenInner({ graph, colorMap, direction, active, title, edit, emp
     );
   }, [active, layout, flow, direction]);
 
-  /** 検索に当てはまった局面をすべて強調し、隠れていれば折りたたみを開く（FR-33a） */
-  const showHits = (ids: string[] | null) => {
-    const set = new Set(ids ?? []);
-    setHits(set);
-    if (set.size === 0) return;
+  /** 局面が折りたたみで隠れていれば、その祖先の折りたたみを開く */
+  const reveal = (ids: Iterable<string>) => {
     const anc = new Set<string>();
-    for (const id of set) for (const a of ancestorsOf(graph, id)) anc.add(a);
+    for (const id of ids) for (const a of ancestorsOf(graph, id)) anc.add(a);
     setCollapsed((c) => {
       if (![...c].some((x) => anc.has(x))) return c;
       return new Set([...c].filter((x) => !anc.has(x)));
     });
   };
 
+  /** 検索に当てはまった局面をすべて強調し、隠れていれば折りたたみを開く（FR-33a） */
+  const showHits = (ids: string[] | null) => {
+    const set = new Set(ids ?? []);
+    setHits(set);
+    if (set.size > 0) reveal(set);
+  };
+
   /** 局面を選び、隠れていれば折りたたみを開いて、中心に持ってくる */
   const focusNode = (id: string) => {
     setSelectedId(id);
-    const anc = ancestorsOf(graph, id);
-    setCollapsed((c) => {
-      if (![...c].some((x) => anc.has(x))) return c;
-      return new Set([...c].filter((x) => !anc.has(x)));
-    });
+    reveal([id]);
     setFocusId(id);
   };
 

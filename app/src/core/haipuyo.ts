@@ -10,10 +10,6 @@ import { randInt } from './random';
 export const MAX_MOVES = 50;
 export const LETTERS = 'ABCD';
 
-export function puyoToLetter(p: Puyo): string {
-  return LETTERS[p];
-}
-
 export function letterToPuyo(ch: string): Puyo {
   const i = LETTERS.indexOf(ch);
   if (i < 0) throw new Error(`ABCD 以外の文字: ${ch}`);

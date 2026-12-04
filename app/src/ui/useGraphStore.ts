@@ -91,11 +91,17 @@ export function useGraphStore(): GraphStore {
       });
   };
 
+  /** 待っている書き込みを取りやめる */
+  const cancelPending = (id: string) => {
+    const t = pending.current.get(id);
+    if (t !== undefined) clearTimeout(t);
+    pending.current.delete(id);
+  };
+
   /** そのノードの書き込みを少し遅らせてまとめる */
   const writeNodeLater = (id: string) => {
     const timers = pending.current;
-    const old = timers.get(id);
-    if (old !== undefined) clearTimeout(old);
+    cancelPending(id);
     timers.set(
       id,
       window.setTimeout(() => {
@@ -145,11 +151,7 @@ export function useGraphStore(): GraphStore {
   const applyPlan = useCallback<GraphStore['applyPlan']>((plan) => {
     const deletedIds = plan.deletedNodes.map((n) => n.id);
     // 消す局面の、待っている書き込みは取りやめる
-    for (const id of deletedIds) {
-      const t = pending.current.get(id);
-      if (t !== undefined) clearTimeout(t);
-      pending.current.delete(id);
-    }
+    for (const id of deletedIds) cancelPending(id);
     commit(plan.graph);
     write(plan.updatedNodes, []);
     deleteAll(deletedIds, plan.deletedEdges)

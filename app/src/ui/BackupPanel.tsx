@@ -77,14 +77,19 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
     downloadJson(exportV1(b.nodes, b.edges, now.toISOString()), `puyograph-v1-${stamp(now)}.json`);
   };
 
-  /** 他人のファイルを共有グラフで開く。自分のデータは変えない（FR-52） */
-  const viewFile = async (file: File) => {
+  /** ファイルを読んで検査する（NFR-08）。おかしければ理由を出して null */
+  const readFile = async (file: File) => {
     setMessage(null);
     const r = parseBackup(await file.text());
-    if (!r.ok) {
-      setMessage({ text: `読み込めませんでした：${r.reason}`, error: true });
-      return;
-    }
+    if (r.ok) return r;
+    setMessage({ text: `読み込めませんでした：${r.reason}`, error: true });
+    return null;
+  };
+
+  /** 他人のファイルを共有グラフで開く。自分のデータは変えない（FR-52） */
+  const viewFile = async (file: File) => {
+    const r = await readFile(file);
+    if (!r) return;
     if (r.nodes.length === 0) {
       setMessage({ text: 'ファイルに盤面がありません', error: true });
       return;
@@ -93,12 +98,8 @@ export function BackupPanel({ store, lastBackupAt, onDownloaded, onViewShared }:
   };
 
   const importFile = async (file: File) => {
-    setMessage(null);
-    const r = parseBackup(await file.text());
-    if (!r.ok) {
-      setMessage({ text: `読み込めませんでした：${r.reason}`, error: true });
-      return;
-    }
+    const r = await readFile(file);
+    if (!r) return;
     const merged = mergeInto(store.graph, r.nodes, r.edges, new Date().toISOString());
     const nNew = merged.createdNodes.length;
     const nUpd = merged.updatedNodes.length;

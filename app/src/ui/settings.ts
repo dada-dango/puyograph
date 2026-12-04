@@ -96,4 +96,16 @@ export function saveSettings(s: Settings): void {
   write('colorMode', s.colorMode);
   write('fixedMap', s.fixedMap.join(''));
   write('graphDirection', s.graphDirection);
-  write('graphBg', s.graphBg);}
+  write('graphBg', s.graphBg);
+}
+
+/** 局所グラフで、手が進んだときの動き方（FR-44）。局所グラフの見出しの横で切り替える */
+export type LocalGraphMove = 'smooth' | 'instant';
+
+export function loadLocalGraphMove(): LocalGraphMove {
+  return read('localGraphMove') === 'instant' ? 'instant' : 'smooth';
+}
+
+export function saveLocalGraphMove(m: LocalGraphMove): void {
+  write('localGraphMove', m);
+}

@@ -11,44 +11,30 @@ import {
   currentPair,
   currentPairText,
   editPairsAt,
-  lastFiredChain,
+  jumpTo,
   newGame,
   nextPair,
   nextPairText,
   placeCurrent,
+  playLine,
   redo,
   restartSame,
-  stats,
-  undo,
-  jumpTo,
-  playLine,
   restoreGame,
+  undo,
   type GameState,
   type MoveRecord,
 } from '../core/game';
 import { nextSuffix, nodeId, nodeName, type PathStep, type PosNode } from '../core/graph';
-import { fieldFromString, fieldToString } from '../core/field';
-import { LocalGraph, type GraphTarget, type LocalGraphMove } from './LocalGraph';
+import { fieldFromString, fieldToString, type Field } from '../core/field';
+import { INITIAL_POS, move, rotate, type TsumoPos } from '../core/tsumo';
+import { LocalGraph, type GraphTarget } from './LocalGraph';
 import { confirmRouteRemoval } from './removal';
 import { NodeInfo, type Draft } from './NodeInfo';
 import type { GraphStore } from './useGraphStore';
-import { MAX_MOVES, normalize } from '../core/haipuyo';
-import { INITIAL_POS, move, rotate, type TsumoPos } from '../core/tsumo';
-import type { Field } from '../core/field';
 import { Board, PairView } from './Board';
-import {
-  allowedColorPairs,
-  COLOR_KEYS,
-  COLOR_NAMES,
-  formatColors,
-  formatHaipuyo,
-  pairFromColors,
-  pairToColors,
-  parseColorHaipuyo,
-  sameColorMap,
-  type ColorMap,
-} from './colors';
-import type { Settings } from './settings';
+import { HaipuyoLine, PairEditor, ScoreTable, StartControls } from './TokopuyoParts';
+import { formatColors, formatHaipuyo, pairFromColors, pairToColors, sameColorMap, type ColorMap } from './colors';
+import { loadLocalGraphMove, saveLocalGraphMove, type LocalGraphMove, type Settings } from './settings';
 import { saveFieldImage } from './image';
 
 /** ↑↑・SS を2回続けて押したとみなす間隔（FR-12。触りながら調整する） */
@@ -83,6 +69,22 @@ function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
 }
+
+/**
+ * 同じキーを2回続けて押したか（↑↑・SS）。2回目なら true を返して数え直し、
+ * 1回目なら押した時刻を覚えておく
+ */
+function isDoublePress(last: { current: number }): boolean {
+  const now = performance.now();
+  if (now - last.current < DOUBLE_PRESS_MS) {
+    last.current = 0;
+    return true;
+  }
+  last.current = now;
+  return false;
+}
+
+const ARROW_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
 interface Props {
   settings: Settings;
@@ -217,20 +219,10 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
     else restoreNode(t.node);
   };
   const onGraphSelect = useCallback((t: GraphTarget) => graphSelect.current(t), []);
-  const [graphMove, setGraphMoveState] = useState<LocalGraphMove>(() => {
-    try {
-      return localStorage.getItem('puyo-kousatsu.localGraphMove') === 'instant' ? 'instant' : 'smooth';
-    } catch {
-      return 'smooth';
-    }
-  });
+  const [graphMove, setGraphMoveState] = useState<LocalGraphMove>(loadLocalGraphMove);
   const setGraphMove = (m: LocalGraphMove) => {
     setGraphMoveState(m);
-    try {
-      localStorage.setItem('puyo-kousatsu.localGraphMove', m);
-    } catch {
-      // 保存できなくても、開いている間は効く
-    }
+    saveLocalGraphMove(m);
   };
 
   // ---- 操作中のツモ・ネクストの編集（FR-14, FR-14a） ----
@@ -311,36 +303,17 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
       if (key === 'n' && !e.repeat) return jump(redo(game));
       if (key === 'ArrowUp') {
         e.preventDefault();
-        if (e.repeat) return;
-        const now = performance.now();
-        if (now - lastUp.current < DOUBLE_PRESS_MS) {
-          lastUp.current = 0;
-          jump(undo(game));
-        } else {
-          lastUp.current = now;
-        }
+        if (!e.repeat && isDoublePress(lastUp)) jump(undo(game));
         return;
       }
       if (key === 's') {
         // S を2回続けて押すと保存
-        if (e.repeat) return;
-        const now = performance.now();
-        if (now - lastS.current < DOUBLE_PRESS_MS) {
-          lastS.current = 0;
-          if (store.status === 'ready') doSave();
-        } else {
-          lastS.current = now;
-        }
+        if (!e.repeat && isDoublePress(lastS) && store.status === 'ready') doSave();
         return;
       }
-      if (paused) {
-        // 止めている間は盤面が変わる操作を受け付けない
-        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
-        return;
-      }
-      if (anim) {
-        // 連鎖のアニメーション中は操作を受け付けない
-        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) e.preventDefault();
+      if (paused || anim) {
+        // 止めている間と連鎖のアニメーション中は、移動・回転・設置を受け付けない
+        if (ARROW_KEYS.includes(key)) e.preventDefault();
         return;
       }
       const rotLeft: -1 | 1 = rotationSwapped ? 1 : -1;
@@ -601,255 +574,5 @@ export function TokopuyoScreen({ settings, active, store, restoreRequest, colorM
         </section>
       </div>
     </main>
-  );
-}
-
-/** 配ぷよの1行（置いた手＋操作中のツモ）とコピーボタン（FR-17a） */
-function HaipuyoLine({
-  label,
-  placed,
-  operating,
-  copyText,
-}: {
-  label: string;
-  placed: string;
-  operating: string | null;
-  copyText: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="hline">
-      <span className="hlabel">{label}</span>
-      <code>
-        {placed}
-        {operating && (
-          <span className="operating" title="操作中のツモ">
-            {placed ? ' ' : ''}
-            {operating}
-          </span>
-        )}
-      </code>
-      <button
-        className="copy"
-        title="操作中のツモまでをコピー"
-        onClick={(e) => {
-          e.currentTarget.blur();
-          navigator.clipboard
-            .writeText(copyText)
-            .then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1200);
-            })
-            .catch(() => setCopied(false));
-        }}
-      >
-        {copied ? 'コピーしました' : 'コピー'}
-      </button>
-    </div>
-  );
-}
-
-/** 点数（FR-17）。最後に発火した連鎖の内訳と、累計 */
-function ScoreTable({ game }: { game: GameState }) {
-  const fired = lastFiredChain(game);
-  const s = stats(game);
-  return (
-    <div>
-      <h2>点数{fired && <span className="note">（最後に発火した連鎖：{fired.move}手目）</span>}</h2>
-      <table className="score">
-        <thead>
-          <tr>
-            <th></th>
-            <th>点数</th>
-            <th>おじゃま</th>
-          </tr>
-        </thead>
-        <tbody>
-          {fired ? (
-            <>
-              {fired.steps.map((st) => (
-                <tr key={st.chain}>
-                  <td>{st.chain}連鎖目</td>
-                  <td>{st.points.toLocaleString()}</td>
-                  <td>{st.ojama}</td>
-                </tr>
-              ))}
-            </>
-          ) : (
-            <tr>
-              <td colSpan={3} className="note" style={{ textAlign: 'left' }}>
-                まだ連鎖していません
-              </td>
-            </tr>
-          )}
-          <tr className="total">
-            <td>累計</td>
-            <td>{s.totalPoints.toLocaleString()}</td>
-            <td>{s.totalOjama}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** 「新規」と「配ぷよ指定」（FR-10, FR-11）。配ぷよは ABCD 表記でも RGYP 表記でも入れられる */
-function StartControls({
-  onStart,
-  fixedMap,
-}: {
-  onStart: (prefix: string, colors?: ColorMap) => void;
-  /** 色の割り当てを固定しているときの割り当て。ランダムなら null */
-  fixedMap: ColorMap | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [message, setMessage] = useState('');
-
-  const submit = () => {
-    const compact = text.toUpperCase().replace(/\s+/g, '');
-    const notes: string[] = [];
-    // RGYP 表記：ランダムのときは入力したとおりの色で表示する。
-    // 固定のときは、出てくる色の順が設定の割り当てと合わないものは弾く（FR-11）
-    const byColor = /[RGYP]/.test(compact) ? parseColorHaipuyo(text) : null;
-    let prefix: string;
-    if (byColor) {
-      if (fixedMap) {
-        const letters = new Set([...byColor.haipuyo].map((ch) => 'ABCD'.indexOf(ch)));
-        if ([...letters].some((l) => byColor.colorMap[l] !== fixedMap[l])) {
-          const order = [...letters]
-            .sort()
-            .map((l) => `${'ABCD'[l]}＝${COLOR_NAMES[fixedMap[l]]}`)
-            .join('、');
-          setMessage(`色の割り当てを固定しているので、色は出てくる順に ${order} にしてください`);
-          return;
-        }
-      }
-      prefix = byColor.haipuyo;
-    } else {
-      const n = normalize(text);
-      if (n === null || /[RGYP]/.test(compact)) {
-        setMessage('ABCD 表記か RGYP 表記のどちらかで、2文字1組（偶数個）で入力してください');
-        return;
-      }
-      prefix = n;
-      if (n !== compact) notes.push(`「${formatHaipuyo(n)}」に直して始めました`);
-    }
-    const used = prefix.slice(0, MAX_MOVES * 2);
-    if (prefix.length > used.length) notes.push('50手を超えた分は使いません');
-    onStart(used, byColor ? (fixedMap ?? byColor.colorMap) : undefined);
-    setMessage(notes.join('。'));
-    setOpen(false);
-  };
-
-  return (
-    <div>
-      <div className="row" style={{ justifyContent: 'center' }}>
-        <button
-          onClick={(e) => {
-            onStart('');
-            setMessage('');
-            e.currentTarget.blur();
-          }}
-        >
-          新規
-        </button>
-        <button
-          onClick={(e) => {
-            setOpen((o) => !o);
-            e.currentTarget.blur();
-          }}
-        >
-          配ぷよ指定
-        </button>
-      </div>
-      {open && (
-        <form
-          className="row"
-          style={{ marginTop: 8 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-            (document.activeElement as HTMLElement | null)?.blur();
-          }}
-        >
-          <input
-            type="text"
-            autoFocus
-            placeholder="例：AA BC BD または RR GY PP"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            size={22}
-          />
-          <button type="submit">開始</button>
-        </form>
-      )}
-      {message && <p className="note">{message}</p>}
-    </div>
-  );
-}
-
-/**
- * ツモの編集（FR-14, FR-14a）。いまの色の割り当てに従って、R・G・Y・P の2文字で指定する。
- * 色の割り当てを固定しているときは、選べる組み合わせだけを一覧に出す
- */
-function PairEditor({
-  title,
-  emptyNote,
-  prefix,
-  current,
-  colorMap,
-  fixed,
-  onApply,
-}: {
-  title: string;
-  emptyNote: string;
-  /** 編集するツモより前の配ぷよ。編集できないときは null */
-  prefix: string | null;
-  /** 編集するツモ（ABCD 表記） */
-  current: string | null;
-  colorMap: ColorMap;
-  fixed: boolean;
-  /** 色の文字2つで編集する。失敗したら理由を返す */
-  onApply: (colors: string) => string | null;
-}) {
-  const [message, setMessage] = useState('');
-
-  if (prefix === null || current === null) {
-    return (
-      <div>
-        <h2>{title}</h2>
-        <p className="note">{emptyNote}</p>
-      </div>
-    );
-  }
-
-  const options = allowedColorPairs(prefix, colorMap, fixed);
-  const value = pairToColors(current, colorMap);
-
-  return (
-    <div>
-      <h2>{title}</h2>
-      <div className="row">
-        <select
-          value={value}
-          onChange={(e) => {
-            setMessage(onApply(e.target.value) ?? '');
-            e.currentTarget.blur();
-          }}
-        >
-          {options.map((cp) => (
-            <option key={cp} value={cp}>
-              {cp}（{[...cp].map((ch) => COLOR_NAMES[COLOR_KEYS.indexOf(ch)]).join('・')}）
-            </option>
-          ))}
-        </select>
-      </div>
-      {message && (
-        <p className="note" style={{ margin: '4px 0 0' }}>
-          {message}
-        </p>
-      )}
-    </div>
   );
 }

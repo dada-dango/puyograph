@@ -12,7 +12,7 @@ import { fieldToString } from '../core/field';
 import { playLine, type GameState } from '../core/game';
 import { nodeId, type Graph, type PosNode } from '../core/graph';
 import type { ColorMap } from './colors';
-import type { GraphDirection } from './settings';
+import type { GraphDirection, LocalGraphMove } from './settings';
 import { edgeTypes, NODE_H, NODE_W, nodeTypes } from './GraphParts';
 import { flowNodes, layoutFlow, ROOT, type ExtraEdge, type ExtraNode } from './graphLayout';
 
@@ -41,9 +41,6 @@ const NONE: ReadonlySet<string> = new Set();
 const FIRST_ZOOM = 0.75;
 const MOVE_MS = 300;
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
-
-/** 手が進んだときの局所グラフの動き方 */
-export type LocalGraphMove = 'smooth' | 'instant';
 
 export const LocalGraph = memo(function LocalGraph(props: Props) {
   return (
